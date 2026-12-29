@@ -46,6 +46,11 @@ jobs:
       BARK_URL: ${{ secrets.BARK_URL }}
       SERVERCHAN_SENDKEY: ${{ secrets.SERVERCHAN_SENDKEY }}
       SUCCESS_NOTIFY: ${{ secrets.SUCCESS_NOTIFY }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASS: ${{ secrets.SMTP_PASS }}
+      MAIL_TO: ${{ secrets.MAIL_TO }}
 
     steps:
       - name: 检出仓库
@@ -94,3 +99,10 @@ jobs:
         run: |
           echo "::error::签到或成长中心任务未成功（退出码 ${{ steps.growth.outputs.growth_exit_code }}），请查看上方日志与摘要"
           exit 1
+
+      - name: 邮件通知（成功/失败均发送，未配置 SMTP 则跳过）
+        if: always()
+        continue-on-error: true
+        env:
+          RUN_STATUS: ${{ job.status == 'success' && '✅ 成功' || '❌ 失败' }}
+        run: python scripts/send_mail_notify.py
