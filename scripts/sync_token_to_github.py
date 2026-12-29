@@ -91,10 +91,12 @@ def find_auth_file():
     else:
         cands.append(os.path.join(home, ".config", "CodeBuddyExtension", "Data", "Public", "auth", "workbuddy-desktop.info"))
     cands.append(os.path.join(home, ".workbuddy", "auth", "workbuddy-desktop.info"))
-    for p in cands:
-        if p and os.path.isfile(p):
-            return p
-    return None
+    existing = [p for p in cands if p and os.path.isfile(p)]
+    if not existing:
+        return None
+    # 多份登录态共存时（如旧版 CodeBuddyExtension 与当前 WorkBuddy 会话），
+    # 优先取最近更新的那份，避免把已吊销的旧令牌同步到 Secret。
+    return max(existing, key=os.path.getmtime)
 
 
 def _decryptor(session=None):
@@ -308,6 +310,7 @@ def print_manual_guide(secret_name, domain, repo, channels, use_rt):
 def main():
     ap = argparse.ArgumentParser(description="把本机 WorkBuddy 登录态同步到 GitHub Secrets")
     ap.add_argument("--repo", help="目标仓库 owner/repo（默认自动从 git remote 推断）")
+    ap.add_argument("--auth-file", help="显式指定本机登录态文件（默认自动选最新）")
     ap.add_argument("--wecom", help="企业微信群机器人 webhook（可选）")
     ap.add_argument("--pushplus", help="PushPlus token（可选）")
     ap.add_argument("--bark", help="Bark URL（可选）")
@@ -328,7 +331,7 @@ def main():
     else:
         print("未指定仓库且无法自动推断（可能未配置 git remote）；可用 --repo owner/repo 指定")
 
-    auth_path = find_auth_file()
+    auth_path = args.auth_file or find_auth_file()
     if not auth_path:
         print("✗ 未找到本机登录态文件，请先登录 WorkBuddy 客户端")
         sys.exit(1)
